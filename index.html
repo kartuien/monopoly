@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>大富翁 Monopoly</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 管理员入口 -->
+  <div id="admin-entry" title="管理员入口">⚙</div>
+
+  <div id="app">
+    <!-- 标题 -->
+    <header id="header">
+      <h1>大富翁 Monopoly</h1>
+      <span id="round-info">回合: 0</span>
+    </header>
+
+    <!-- 主内容区 -->
+    <div id="main-area">
+      <!-- 棋盘区 -->
+      <div id="board-container">
+        <canvas id="board-canvas" width="960" height="960"></canvas>
+        <div id="tooltip" class="hidden"></div>
+      </div>
+
+      <!-- 右侧面板 -->
+      <div id="side-panel">
+        <!-- 玩家列表 -->
+        <div id="players-panel">
+          <h3>玩家</h3>
+          <div id="players-list"></div>
+        </div>
+
+        <!-- 操作区 -->
+        <div id="actions-panel">
+          <h3>操作</h3>
+          <button id="btn-roll" class="action-btn">掷骰子</button>
+          <button id="btn-backpack" class="action-btn secondary" style="background:#7b1fa2;">背包</button>
+          <button id="btn-build" class="action-btn" disabled>建房</button>
+          <button id="btn-ship-cannon" class="action-btn" disabled style="display:none;background:#37474f;">开炮</button>
+          <button id="btn-trade" class="action-btn" disabled style="background:#00695c;">发起交易</button>
+          <button id="btn-mortgage" class="action-btn" disabled style="background:#ff9800;">抵押/赎回</button>
+          <button id="btn-end-turn" class="action-btn" disabled>结束回合</button>
+          <button id="btn-save" class="action-btn secondary">保存游戏</button>
+          <button id="btn-multiplayer" class="action-btn secondary" style="background:#6a1b9a;">联机模式</button>
+          <div id="dice-display">
+            <span id="dice1" class="dice">-</span>
+            <span id="dice2" class="dice">-</span>
+          </div>
+          <div id="connection-status" class="hidden">
+            <span id="conn-dot"></span>
+            <span id="conn-text"></span>
+          </div>
+        </div>
+
+        <!-- 日志区 -->
+        <div id="log-panel">
+          <h3>日志</h3>
+          <div id="log-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遮罩层 -->
+  <div id="overlay" class="hidden"></div>
+
+  <!-- 开始弹窗 -->
+  <div id="modal-start" class="modal hidden">
+    <div class="modal-content">
+      <h2>开始新游戏</h2>
+      <div class="modal-body">
+        <div class="setting-row">
+          <label>玩家数量:</label>
+          <select id="player-count">
+            <option value="2">2 人</option>
+            <option value="3">3 人</option>
+            <option value="4">4 人</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>背景颜色:</label>
+          <select id="board-color">
+            <option value="pink">粉色（默认）</option>
+            <option value="red">红色</option>
+            <option value="orange">橙色</option>
+            <option value="yellow">黄色</option>
+            <option value="green">绿色</option>
+            <option value="cyan">青色</option>
+            <option value="blue">蓝色</option>
+            <option value="purple">紫色</option>
+            <option value="black">黑色</option>
+            <option value="white">白色</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>
+            <input type="checkbox" id="wenhai-mode-checkbox" style="width:auto;margin-right:6px;">
+            启用文海模组
+          </label>
+        </div>
+        <div id="player-names-area">
+          <!-- 动态生成玩家名称输入 -->
+        </div>
+        <div id="save-detected" class="hidden">
+          <p>检测到存档，是否继续?</p>
+          <button id="btn-load-save" class="action-btn">继续游戏</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-start-game" class="action-btn primary">开始游戏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 购买弹窗 -->
+  <div id="modal-buy" class="modal hidden">
+    <div class="modal-content">
+      <h2>购买地产</h2>
+      <div class="modal-body">
+        <p id="buy-property-name"></p>
+        <p id="buy-property-price"></p>
+        <p id="buy-property-rent"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-buy-yes" class="action-btn">购买</button>
+        <button id="btn-buy-no" class="action-btn secondary">放弃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 建房弹窗 -->
+  <div id="modal-build" class="modal hidden">
+    <div class="modal-content">
+      <h2>建房</h2>
+      <div class="modal-body">
+        <p>选择要建房的地产（费用: <span id="build-cost-display"></span>）</p>
+        <div id="build-options"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-build-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 破产结算弹窗 -->
+  <div id="modal-bankrupt" class="modal hidden">
+    <div class="modal-content">
+      <h2>破产结算</h2>
+      <div class="modal-body">
+        <div id="bankrupt-detail"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-bankrupt-ok" class="action-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏结束弹窗 -->
+  <div id="modal-gameover" class="modal hidden">
+    <div class="modal-content">
+      <h2>游戏结束</h2>
+      <div class="modal-body">
+        <div id="gameover-result"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-new-game" class="action-btn primary">新游戏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 税务选择弹窗 -->
+  <div id="modal-tax" class="modal hidden">
+    <div class="modal-content">
+      <h2>所得税</h2>
+      <div class="modal-body">
+        <p>请选择支付方式：</p>
+        <p>固定 200 元 或 总资产 10%（<span id="tax-asset-amount"></span> 元）</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-tax-fixed" class="action-btn">支付 200 元</button>
+        <button id="btn-tax-percent" class="action-btn secondary">支付 10%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 出狱弹窗 -->
+  <div id="modal-jail" class="modal hidden">
+    <div class="modal-content">
+      <h2>你在乔司监狱中</h2>
+      <div class="modal-body">
+        <p id="jail-turns-info"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-jail-pay" class="action-btn">支付 500 元保释</button>
+        <button id="btn-jail-card" class="action-btn secondary">使用出狱卡</button>
+        <button id="btn-jail-roll" class="action-btn secondary">掷骰子出狱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员密码弹窗 -->
+  <div id="modal-admin-login" class="modal hidden">
+    <div class="modal-content">
+      <h2>管理员登录</h2>
+      <div class="modal-body">
+        <input type="password" id="admin-password" placeholder="请输入管理员密码" maxlength="20">
+        <p id="admin-login-error" style="color:#e53935;display:none;margin-top:8px;">密码错误</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-admin-login" class="action-btn primary">登录</button>
+        <button id="btn-admin-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员面板弹窗 -->
+  <div id="modal-admin-panel" class="modal hidden">
+    <div class="modal-content admin-panel">
+      <h2>管理员面板</h2>
+      <div class="modal-body">
+        <!-- 给自己加钱 -->
+        <div class="admin-section">
+          <h4>给自己加钱</h4>
+          <div class="admin-row">
+            <select id="admin-self-player">
+              <!-- 动态填充人类玩家 -->
+            </select>
+            <input type="number" id="admin-add-cash" value="500" min="1" step="100">
+            <button id="btn-admin-add-cash" class="action-btn">加钱</button>
+          </div>
+        </div>
+        <!-- 传送自己 -->
+        <div class="admin-section">
+          <h4>传送自己</h4>
+          <div class="admin-row">
+            <select id="admin-teleport-player">
+              <!-- 动态填充人类玩家 -->
+            </select>
+            <select id="admin-teleport-pos">
+              <!-- 动态填充所有格子 -->
+            </select>
+            <button id="btn-admin-teleport" class="action-btn">传送</button>
+          </div>
+        </div>
+        <!-- 扣除别人金币 -->
+        <div class="admin-section">
+          <h4>扣除别人金币</h4>
+          <div class="admin-row">
+            <select id="admin-target-player">
+              <!-- 动态填充所有玩家 -->
+            </select>
+            <input type="number" id="admin-deduct-cash" value="500" min="1" step="100">
+            <button id="btn-admin-deduct" class="action-btn" style="background:#e53935;">扣除</button>
+          </div>
+        </div>
+        <!-- 获取技能卡 -->
+        <div class="admin-section">
+          <h4>获取技能卡</h4>
+          <div class="admin-row">
+            <select id="admin-skill-card-type">
+              <option value="swap">移形换影</option>
+              <option value="balance">余额交换</option>
+              <option value="forceBuild">强行建房</option>
+              <option value="summons">法院传票</option>
+            </select>
+            <button id="btn-admin-skill-card" class="action-btn">获取</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-admin-close" class="action-btn secondary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交易目标选择弹窗 -->
+  <div id="modal-trade-target" class="modal hidden">
+    <div class="modal-content">
+      <h2>选择交易对象</h2>
+      <div class="modal-body">
+        <div id="trade-target-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-trade-target-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交易协商弹窗 -->
+  <div id="modal-trade-offer" class="modal hidden">
+    <div class="modal-content trade-modal">
+      <h2>交易协商</h2>
+      <div class="modal-body">
+        <div class="trade-cols">
+          <!-- 己方筹码 -->
+          <div class="trade-col">
+            <h4 id="trade-my-name">我的筹码</h4>
+            <div class="trade-section">
+              <label>现金:</label>
+              <input type="number" id="trade-my-cash" value="0" min="0" step="50">
+            </div>
+            <div class="trade-section">
+              <label>地产:</label>
+              <div id="trade-my-props"></div>
+            </div>
+            <div class="trade-section">
+              <label>技能卡:</label>
+              <div id="trade-my-skills"></div>
+            </div>
+            <div class="trade-section">
+              <label>出狱卡:</label>
+              <input type="number" id="trade-my-jailcards" value="0" min="0" max="0" step="1">
+            </div>
+          </div>
+          <!-- 对方筹码 -->
+          <div class="trade-col">
+            <h4 id="trade-target-name">对方筹码</h4>
+            <div class="trade-section">
+              <label>现金:</label>
+              <input type="number" id="trade-target-cash" value="0" min="0" step="50">
+            </div>
+            <div class="trade-section">
+              <label>地产:</label>
+              <div id="trade-target-props"></div>
+            </div>
+            <div class="trade-section">
+              <label>技能卡:</label>
+              <div id="trade-target-skills"></div>
+            </div>
+            <div class="trade-section">
+              <label>出狱卡:</label>
+              <input type="number" id="trade-target-jailcards" value="0" min="0" max="0" step="1">
+            </div>
+          </div>
+        </div>
+        <div id="trade-status" style="text-align:center;margin:8px 0;font-weight:bold;"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-trade-send" class="action-btn primary">发送提议</button>
+        <button id="btn-trade-accept" class="action-btn" style="display:none;background:#2e7d32;">同意</button>
+        <button id="btn-trade-reject" class="action-btn" style="display:none;background:#c62828;">拒绝</button>
+        <button id="btn-trade-cancel" class="action-btn secondary">取消交易</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 联机菜单弹窗 -->
+  <div id="modal-multiplayer-menu" class="modal hidden">
+    <div class="modal-content">
+      <h2>联机模式</h2>
+      <div class="modal-body">
+        <div class="mp-section">
+          <label>服务器地址:</label>
+          <input type="text" id="mp-server-url" value="ws://localhost:3000" placeholder="ws://IP:3000">
+          <button id="btn-mp-connect" class="action-btn">连接</button>
+          <span id="mp-connect-status" style="font-size:12px;margin-left:8px;"></span>
+        </div>
+        <div id="mp-connected-area" class="hidden">
+          <div class="mp-section">
+            <h4>创建房间</h4>
+            <div class="mp-row">
+              <input type="text" id="mp-host-name" value="房主" maxlength="8" placeholder="你的昵称">
+              <button id="btn-mp-create" class="action-btn">创建房间</button>
+            </div>
+          </div>
+          <div class="mp-section">
+            <h4>加入房间</h4>
+            <div class="mp-row">
+              <input type="text" id="mp-join-code" maxlength="4" placeholder="4位房间号" style="width:100px;text-transform:uppercase;letter-spacing:4px;text-align:center;">
+              <input type="text" id="mp-join-name" value="玩家" maxlength="8" placeholder="你的昵称" style="width:100px;">
+              <button id="btn-mp-join" class="action-btn">加入房间</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-mp-close" class="action-btn secondary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 房间大厅弹窗 -->
+  <div id="modal-room-lobby" class="modal hidden">
+    <div class="modal-content room-lobby">
+      <h2>房间大厅</h2>
+      <div class="modal-body">
+        <div class="room-code-display">
+          房间号: <span id="lobby-room-code" class="room-code">----</span>
+        </div>
+        <div class="mp-section">
+          <h4>玩家列表</h4>
+          <div id="lobby-players-list"></div>
+        </div>
+        <div class="mp-section">
+          <h4>游戏设置</h4>
+          <div class="setting-row">
+            <label>AI 数量:</label>
+            <select id="lobby-ai-count">
+              <option value="0">0 个</option>
+              <option value="1">1 个</option>
+              <option value="2">2 个</option>
+            </select>
+          </div>
+        </div>
+        <div id="lobby-host-actions" class="hidden">
+          <button id="btn-lobby-start" class="action-btn primary">开始游戏</button>
+        </div>
+        <div id="lobby-guest-wait" class="hidden">
+          <p style="color:#888;">等待房主开始游戏...</p>
+        </div>
+        <div class="mp-section">
+          <h4>聊天</h4>
+          <div id="lobby-chat-messages" class="chat-messages"></div>
+          <div class="chat-input-row">
+            <input type="text" id="lobby-chat-input" maxlength="100" placeholder="输入消息...">
+            <button id="btn-lobby-chat-send" class="action-btn secondary">发送</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-lobby-leave" class="action-btn secondary" style="background:#e53935;">离开房间</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 机场弹窗 -->
+  <div id="modal-airport" class="modal hidden">
+    <div class="modal-content">
+      <h2>法兰克福机场</h2>
+      <div class="modal-body">
+        <p id="airport-info"></p>
+        <div id="airport-options"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-airport-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 瞬移选择弹窗 -->
+  <div id="modal-teleport" class="modal hidden">
+    <div class="modal-content">
+      <h2>选择目的地</h2>
+      <div class="modal-body">
+        <div id="teleport-grid" class="teleport-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-teleport-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 禁飞选择弹窗 -->
+  <div id="modal-nofly" class="modal hidden">
+    <div class="modal-content">
+      <h2>选择禁飞目标</h2>
+      <div class="modal-body">
+        <div id="nofly-targets"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-nofly-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 技能卡抽卡弹窗 -->
+  <div id="modal-skill-draw" class="modal hidden">
+    <div class="modal-content">
+      <h2>随机技能格</h2>
+      <div class="modal-body">
+        <p>支付 ¥50 抽取一张随机技能卡？</p>
+        <div id="skill-draw-preview" class="skill-card-preview">
+          <p>? 移形换影 / 余额交换 / 强行建房</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-skill-draw-yes" class="action-btn primary">支付 ¥50 抽卡</button>
+        <button id="btn-skill-draw-no" class="action-btn secondary">放弃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 技能卡背包弹窗 -->
+  <div id="modal-skill-backpack" class="modal hidden">
+    <div class="modal-content">
+      <h2>技能卡背包 - <span id="skill-backpack-player"></span></h2>
+      <div class="modal-body">
+        <div id="skill-backpack-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-skill-backpack-close" class="action-btn secondary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 技能卡使用-目标选择弹窗 -->
+  <div id="modal-skill-target" class="modal hidden">
+    <div class="modal-content">
+      <h2 id="skill-target-title">选择目标</h2>
+      <div class="modal-body">
+        <div id="skill-target-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-skill-target-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 事件弹窗 -->
+  <div id="modal-ship-target" class="modal hidden">
+    <div class="modal-content">
+      <h2>🎯 选择炮击目标</h2>
+      <div class="modal-body">
+        <p style="color:#888;font-size:13px;margin-bottom:10px;">消耗 30 金币，对目标造成 100 金币伤害</p>
+        <div id="ship-target-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-ship-cancel" class="action-btn secondary">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-event" class="modal hidden">
+    <div class="modal-content">
+      <h2 id="event-title">事件</h2>
+      <div class="modal-body">
+        <div id="event-card" class="card">
+          <p id="event-text"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-event-ok" class="action-btn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
